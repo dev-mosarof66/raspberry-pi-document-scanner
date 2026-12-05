@@ -37,3 +37,45 @@ export async function extractDocumentText(
   });
   return response.text ?? "";
 }
+
+export const DOCUMENT_SCHEMA = {
+  type: "object",
+  properties: {
+    documentType: {
+      type: "string",
+      description: "Kind of document, e.g. Invoice, Receipt, Letter, ID card, Certificate, Form, Contract, Other",
+    },
+    title: { type: "string", description: "Short human-readable title for the document" },
+    language: { type: "string", description: "Main language of the document, e.g. English" },
+    summary: { type: "string", description: "One or two sentence summary of the document" },
+    fields: {
+      type: "array",
+      description: "Key facts found in the document, in reading order",
+      items: {
+        type: "object",
+        properties: {
+          label: { type: "string", description: "Field name, e.g. Invoice number, Date, Total" },
+          value: { type: "string", description: "Field value exactly as written" },
+        },
+        required: ["label", "value"],
+      },
+    },
+  },
+  required: ["documentType", "title", "language", "summary", "fields"],
+};
+
+/**
+ * Turn transcribed text into a structured document. Returns the raw parsed
+ * JSON: validate it before trusting it.
+ */
+export async function generateDocument(text: string): Promise<unknown> {
+  const response = await getGemini().models.generateContent({
+    model: GEMINI_MODEL,
+    contents:
+      "Below is the text of a scanned document. Identify what kind of document it is and " +
+      "extract its key fields. Use only information present in the text.\n\n---\n" +
+      text,
+    config: { responseMimeType: "application/json", responseJsonSchema: DOCUMENT_SCHEMA },
+  });
+  return JSON.parse(response.text ?? "");
+}
