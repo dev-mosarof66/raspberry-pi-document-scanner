@@ -1,52 +1,62 @@
 # Raspberry Pi scanner agent
 
 `scanner_agent.py` runs on the Raspberry Pi. Each time you trigger a capture, it
-takes a photo with the Pi camera and uploads it to the dashboard. The scan shows
-up on **Live capture** and moves through the processing steps until the finished
-document appears in **Documents**.
+takes a photo with the Pi camera and uploads it to the Folio dashboard. The scan
+shows up on **Live capture**, moves through the processing steps, and the
+finished document appears in **Documents**.
 
 ```
-Pi camera ──► scanner_agent.py ──► POST /api/scan ──► dashboard (Live capture)
-                 │
+Pi camera ──► scanner_agent.py ──► HTTPS POST /api/scan ──► Folio dashboard
+                 │                  Authorization: Bearer folio_…
                  └── ~/scans/queue   captures wait here until the upload succeeds
 ```
 
-If the Wi-Fi or the dashboard is down, captures stay in the queue folder and
-upload automatically once the dashboard is reachable again.
+The Pi only makes outgoing requests. It needs no open ports, port forwarding or
+static IP. If the internet or the dashboard is down, captures stay in the queue
+folder and upload automatically once the dashboard is reachable again.
 
 ## What you need
 
 - A Raspberry Pi with Raspberry Pi OS (Bookworm or newer) and a Pi camera module
-- The Pi and the computer running the dashboard on the same network
+- Internet access on the Pi (or, for a local dashboard, the same network as the computer running it)
+- A Folio account, and a device key from the dashboard (step 2)
 - Optional: a push button between a GPIO pin (default **GPIO 17**, physical pin 11) and ground
 
 ## 1. Find the dashboard address
 
-On the computer running the dashboard, `npm run dev` prints a **Network** line, for example:
+**Hosted (for example on Vercel):** use the site's URL, such as
+`https://your-app.vercel.app`.
 
-```
-- Network:       http://10.29.217.7:3001
-```
+**Local (`npm run dev` on your computer):** the dev server prints a **Network**
+line, for example `http://10.29.217.7:3001`. The Pi must be on the same network,
+and the computer's firewall must allow port 3001.
 
-That is the address the Pi uses. Check it from the Pi:
+Check that the Pi can reach it:
 
 ```bash
-curl -s http://10.29.217.7:3001/api/jobs | head -c 100
+curl -s https://your-app.vercel.app/api/jobs
 ```
 
 A `{"error":"Sign in to continue."}` reply means the Pi can reach the dashboard.
+If it hangs, check the address, the Pi's network, and (for a local dashboard)
+the firewall.
 
-### Create a device key
+## 2. Create a device key
 
-Each device authenticates with a key for your workspace. On the dashboard, open
-**Devices**, enter a name for the Pi and choose **Create key**. Copy the key
-(it starts with `folio_`); it is shown only once. Revoke it there if the Pi is
-lost, and the Pi stops uploading straight away.
+Each device sends scans with a key that belongs to your workspace. The key
+decides which workspace the scans go to.
 
-If this hangs, the computer's firewall is blocking port 3001, or the two
-devices are on different networks.
+1. Sign in to the dashboard and open **Devices**.
+2. Enter a name for this Pi, such as `Front desk Pi`, and choose **Create key**.
+3. Copy the key (it starts with `folio_`). **It is shown only once.**
 
-## 2. Set up the Pi
+Create one key per device, so you can revoke one without affecting the others.
+If a Pi is lost, revoke its key on the Devices screen and it stops uploading
+straight away.
+
+Treat the key like a password: don't commit it to git or share it in screenshots.
+
+## 3. Set up the Pi
 
 ```bash
 sudo apt update
@@ -55,54 +65,89 @@ sudo apt install -y python3-picamera2 python3-gpiozero
 # Check the camera works
 rpicam-still -o test.jpg
 
-# Copy the agent over (run this on the dashboard computer, or use a USB stick)
+mkdir -p ~/folio
+```
+
+Copy the agent over, from the computer with this repository (or use a USB stick):
+
+```bash
 scp raspberry-pi/scanner_agent.py <user>@<pi-address>:~/folio/
 ```
 
-## 3. Try it
+The agent uses only the Python standard library, plus Picamera2 for the camera
+and gpiozero for the button.
 
-Replace the address with your dashboard's Network address, and open Live capture
-on the dashboard so you can watch scans arrive.
+## 4. Try it
+
+Open **Live capture** on the dashboard so you can watch scans arrive. Then, on the Pi:
 
 ```bash
 cd ~/folio
+export FOLIO_SERVER=https://your-app.vercel.app
+export FOLIO_KEY=folio_xxxxxxxxxxxxxxxx
+
+# Upload an existing photo first, no camera needed
+python3 scanner_agent.py --once test.jpg
 
 # Press Enter to scan
-python3 scanner_agent.py --server http://10.29.217.7:3001 --key folio_XXXX --device-id "Scanner Pi 01"
+python3 scanner_agent.py --device-id "Scanner Pi 01"
 
 # Or use the push button on GPIO 17
-python3 scanner_agent.py --server http://10.29.217.7:3001 --key folio_XXXX --device-id "Scanner Pi 01" --trigger button
-
-# Or upload an existing photo, no camera needed
-python3 scanner_agent.py --server http://10.29.217.7:3001 --key folio_XXXX --once test.jpg
+python3 scanner_agent.py --device-id "Scanner Pi 01" --trigger button
 ```
+
+`--once` prints the job id of each upload. If it says `HTTP 401`, the key is
+wrong or has been revoked.
+
+### Options
+
+Every option can also be set with an environment variable.
 
 | Option | Environment variable | Default | Meaning |
 | --- | --- | --- | --- |
 | `--server` | `FOLIO_SERVER` | `http://localhost:3001` | Dashboard address |
+| `--key` | `FOLIO_KEY` | none, **required** | Device key from the **Devices** screen |
 | `--device-id` | `FOLIO_DEVICE_ID` | the Pi's hostname | Name shown in the dashboard |
-| `--key` | `FOLIO_KEY` | none, required | Device key from the dashboard's **Devices** screen. Scans go to that key's workspace |
-| `--schema` | `FOLIO_SCHEMA` | the dashboard's active schema | Extraction schema id or name, e.g. `Invoice` |
+| `--schema` | `FOLIO_SCHEMA` | the workspace's active schema | Extraction schema id or name, e.g. `Invoice` |
 | `--trigger` | `FOLIO_TRIGGER` | `key` | `button`, `key`, `interval` or `watch` |
 | `--button-pin` | `FOLIO_BUTTON_PIN` | `17` | GPIO (BCM) pin of the button |
 | `--interval` | `FOLIO_INTERVAL` | `30` | Seconds between captures with `--trigger interval` |
 | `--watch-dir` | `FOLIO_WATCH_DIR` | `~/scans/inbox` | With `--trigger watch`: upload any image saved here |
 | `--queue-dir` | `FOLIO_QUEUE_DIR` | `~/scans/queue` | Where captures wait until uploaded |
 | `--width` / `--height` | `FOLIO_WIDTH` / `FOLIO_HEIGHT` | `3280` × `2464` | Capture resolution |
-| `--quality` | `FOLIO_QUALITY` | `90` | JPEG quality |
+| `--quality` | `FOLIO_QUALITY` | `90` | JPEG quality, 1 to 100 |
 | `--no-autofocus` | | off | Skip the autofocus cycle before each shot |
+| `--once FILE…` | | | Upload these files and exit |
+
+### Image size
+
+The dashboard accepts files up to 15 MB. **A dashboard hosted on Vercel
+rejects requests over 4.5 MB**, and full-resolution captures can exceed that.
+For a hosted dashboard, use a smaller capture, which is still plenty for text
+recognition (about 1 MB per page):
+
+```bash
+python3 scanner_agent.py --width 2048 --height 1536 --quality 85
+```
 
 Tips for good scans: place the page flat under the camera, fill most of the
-frame, and use even light without glare. The dashboard rejects files over 15 MB.
+frame, and use even light without glare.
 
-## 4. Start it automatically on boot
+## 5. Start it automatically on boot
 
-Edit `scanner-agent.service`: set `User` and the paths to your Pi user (newer
-Raspberry Pi OS images have no `pi` user by default), and set `FOLIO_SERVER`, `FOLIO_KEY`,
-`FOLIO_DEVICE_ID` and `FOLIO_TRIGGER`. Then:
+Edit `scanner-agent.service`:
+
+- Set `User`, `WorkingDirectory` and the path in `ExecStart` to your Pi user
+  (newer Raspberry Pi OS images have no `pi` user by default).
+- Set `FOLIO_SERVER`, `FOLIO_KEY`, `FOLIO_DEVICE_ID` and `FOLIO_TRIGGER`.
+- For a dashboard on Vercel, add `Environment=FOLIO_WIDTH=2048`,
+  `Environment=FOLIO_HEIGHT=1536` and `Environment=FOLIO_QUALITY=85`.
+
+Then install it:
 
 ```bash
 sudo cp scanner-agent.service /etc/systemd/system/
+sudo chmod 600 /etc/systemd/system/scanner-agent.service   # it contains the device key
 sudo systemctl daemon-reload
 sudo systemctl enable --now scanner-agent
 
@@ -110,19 +155,29 @@ sudo systemctl enable --now scanner-agent
 journalctl -u scanner-agent -f
 ```
 
-Use `--trigger button` or `interval` for the service. `key` needs a terminal.
+Use `--trigger button`, `interval` or `watch` for the service. `key` needs a terminal.
+
+After changing the key or any setting, run `sudo systemctl daemon-reload` and
+`sudo systemctl restart scanner-agent`.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
+| `No device key` at startup | Create a key on the **Devices** screen and pass `--key` or set `FOLIO_KEY`. |
+| `HTTP 401: the device key is missing, invalid or revoked` | Create a new key and restart the agent. Captures stay queued and upload once the key works. |
+| `Upload … failed … Retrying` | The dashboard isn't reachable. Check the address and the Pi's internet connection. Captures are kept and retried. |
+| `Rejected …, moved to …/failed: HTTP 413` | The image is too large. On Vercel the limit is 4.5 MB: lower `--width`, `--height` or `--quality`. The file is kept in `~/scans/queue/failed`. |
+| `Rejected …, moved to …/failed: HTTP 400` or `415` | The dashboard refused the file (unsupported type or unknown `--schema`). It's kept in `~/scans/queue/failed`. |
 | `No camera available` | Check the ribbon cable, then `rpicam-still -o test.jpg`. Install `python3-picamera2`. |
-| `Upload … failed … Retrying` | The dashboard isn't reachable. Check the address and that `npm run dev` is running. Captures are kept and retried. |
-| `Rejected …, moved to failed/` | The dashboard refused the file (wrong type or over 15 MB). It's kept in `~/scans/queue/failed`. |
-| Scan arrives but processing fails | Check the dashboard: Settings shows whether the Gemini and Cloudinary keys are set. |
+| Scan arrives but processing fails | Open the scan on the dashboard to see which step failed. **Settings** shows whether the Gemini and Cloudinary keys are configured. |
+| Scans go to the wrong workspace | The key belongs to another workspace. Create a key while signed in to the right one. |
 
-## Security note
+## Security
 
-The dashboard has no login yet, so anyone on the same network can open it and
-upload scans. Keep it on a trusted network and don't expose port 3001 to the
-internet until authentication is added.
+- Uploads need a valid device key. Every other page and API needs a signed-in account.
+- Each key belongs to one workspace, and scans can't reach any other workspace.
+- Only a hash of each key is stored on the server. A lost key can be revoked,
+  not recovered: create a new one.
+- Use an `https://` dashboard address when the Pi uploads over the internet, so
+  the key and the scans are encrypted in transit.
