@@ -5376,3 +5376,96 @@ a.workspace-switch {
 .api-key-form input {
     flex: 1 1 160px
 }
+
+/* Header profile menu */
+.profile-menu {
+    position: relative
+}
+
+.top-avatar[aria-expanded="true"] {
+    box-shadow: 0 0 0 3px #f0edff
+}
+
+.profile-pop {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 60;
+    width: 240px;
+    padding: 6px;
+    border: 1px solid #eeedf2;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(30, 28, 43, .12)
+}
+
+.profile-pop-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid #f1f0f5
+}
+
+.profile-pop-head .profile-avatar {
+    flex: none
+}
+
+.profile-pop-copy {
+    display: grid;
+    gap: 2px;
+    min-width: 0
+}
+
+.profile-pop-copy strong,
+.profile-pop-copy small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.profile-pop-copy strong {
+    font-size: calc(12px * var(--font-scale) + var(--font-offset));
+    color: var(--ink)
+}
+
+.profile-pop-copy small {
+    font-size: calc(10px * var(--font-scale) + var(--font-offset));
+    color: #92909e
+}
+
+.profile-pop-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: #4a4757;
+    font: calc(11px * var(--font-scale) + var(--font-offset)) Arial, sans-serif;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer
+}
+
+.profile-pop-item:hover,
+.profile-pop-item:focus-visible {
+    background: #f6f5fa;
+    outline: 0
+}
+
+.profile-pop-item.danger {
+    color: #c2413b
+}
+
+.profile-pop-item.danger:hover {
+    background: #fdf0ef
+}
+
+.profile-pop-item:disabled {
+    opacity: .6;
+    cursor: default
+}

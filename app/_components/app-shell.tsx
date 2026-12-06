@@ -7,6 +7,7 @@ import type { ScanJob } from "@/lib/scan-jobs";
 import type { Workspace } from "@/lib/workspace-options";
 import { Icon, type IconName } from "./icon";
 import { NotificationBell } from "./notification-bell";
+import { ProfileMenu } from "./profile-menu";
 
 /* ---------- live jobs (one SSE connection for the whole app) ---------- */
 
@@ -177,7 +178,7 @@ function useCurrentUser(): UserState {
 /** "Mosarof Hossain" → "MH"; falls back to the email's first letters. */
 const initialsOf = (user: CurrentUser | null) => {
   if (!user) return "";
-  const fromName = user.name?.split(/s+/).map(w => w.match(/[p{L}p{N}]/u)?.[0]).filter(Boolean).slice(0, 2).join("");
+  const fromName = user.name?.split(/\s+/).map(w => w.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean).slice(0, 2).join("");
   return (fromName || user.email.split("@")[0].replace(/[^a-z0-9]/gi, "").slice(0, 2)).toUpperCase() || "?";
 };
 
@@ -232,7 +233,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
               <div className="top-actions">
                 <NotificationBell />
                 <span className="top-divider" />
-                <Link className="top-avatar" href="/settings" aria-label={user ? `Account: ${user.email}` : "Account"} title={user?.email}>{initialsOf(user)}</Link>
+                <ProfileMenu initials={initialsOf(user)} name={user?.name ?? null} email={user?.email ?? null} workspaceName={workspace?.name ?? null} role={user?.role ?? null} onSignOut={signOut} />
               </div>
             </header>
             <div className="page-content">
