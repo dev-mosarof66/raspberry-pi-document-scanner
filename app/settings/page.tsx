@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { EmailDelivery } from "./email-delivery";
+import { TeamSettings } from "./team-settings";
+import { WorkspaceSettings } from "./workspace-settings";
 
 export const metadata: Metadata = { title: "Settings · Folio" };
 
@@ -22,6 +25,15 @@ async function Integrations() {
       ],
     },
     {
+      title: "LlamaParse",
+      hint: "Optional text extraction engine",
+      checks: [
+        { name: "LLAMA_CLOUD_API_KEY", ok: Boolean(env.LLAMA_CLOUD_API_KEY), detail: env.LLAMA_CLOUD_API_KEY ? "Set" : "Not set: LlamaParse can't be selected" },
+        { name: "LLAMAPARSE_TIER", ok: true, detail: env.LLAMAPARSE_TIER ?? "cost_effective (default)" },
+        { name: "OCR_ENGINE", ok: true, detail: env.OCR_ENGINE ?? "gemini (default)" },
+      ],
+    },
+    {
       title: "Cloudinary",
       hint: "Stores the original scanned images",
       checks: [
@@ -34,8 +46,9 @@ async function Integrations() {
       title: "Storage",
       hint: "Where scan jobs and documents are kept",
       checks: [
-        { name: "Job store", ok: true, detail: "In memory on the server · last 50 scans · cleared on restart" },
-        { name: "DATABASE_URL", ok: Boolean(env.DATABASE_URL), detail: env.DATABASE_URL ? "Set, not used by the app yet" : "Not set" },
+        { name: "Scans and documents", ok: Boolean(env.DATABASE_URL), detail: env.DATABASE_URL ? "Postgres (Neon) · table scan_jobs · kept across restarts" : "In memory only · cleared on restart · set DATABASE_URL to keep them" },
+        { name: "Extraction schemas", ok: Boolean(env.DATABASE_URL), detail: env.DATABASE_URL ? "Postgres · per workspace · table extraction_schemas" : "Needs DATABASE_URL" },
+        { name: "DATABASE_URL", ok: Boolean(env.DATABASE_URL), detail: env.DATABASE_URL ? "Postgres connection set · workspaces, accounts, scans, schemas and device keys" : "Not set" },
       ],
     },
   ];
@@ -61,8 +74,13 @@ export default function SettingsPage() {
         <div>
           <div className="eyebrow"><span className="live-dot" /> WORKSPACE</div>
           <h1>Settings</h1>
-          <p className="subtitle">Integration status for this server. Values come from .env.local; secrets are never shown.</p>
+          <p className="subtitle">Your workspace, team and email delivery, and integration status for this server. Integration values come from .env.local; secrets are never shown.</p>
         </div>
+      </div>
+      <div className="settings-account">
+        <WorkspaceSettings />
+        <EmailDelivery />
+        <TeamSettings />
       </div>
       <Suspense fallback={<section className="panel screen-panel"><p className="lc-muted">Checking integrations…</p></section>}>
         <Integrations />

@@ -22,6 +22,29 @@ export function fileInitials(fileName: string) {
   return (letters.slice(0, 2) || "DO").toUpperCase();
 }
 
+/* ---------- shared document table (Overview, Live capture, Documents) ---------- */
+
+const DOC_TONES = ["lavender", "peach", "mint"] as const;
+
+/** Initials of the first two words, any script: "Invoice #4821" → "I4". */
+export function titleInitials(title: string) {
+  return title.split(/\s+/).map(w => w.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "SC";
+}
+
+/** Coloured document tile with initials, as used in the document tables. `index` picks the tone. */
+export function DocThumb({ title, index }: { title: string; index: number }) {
+  return <span className={`doc-thumb ${DOC_TONES[index % DOC_TONES.length]}`}><span>{titleInitials(title)}</span><i /></span>;
+}
+
+/** "Today, 9:41 AM", "Yesterday, 9:41 AM" or "Dec 3, 9:41 AM". Pass `now` from useNow(). */
+export function scannedLabel(ts: number, now: number) {
+  const time = new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (!now) return time;
+  if (isSameDay(ts, now)) return `Today, ${time}`;
+  if (isSameDay(ts, now - 86_400_000)) return `Yesterday, ${time}`;
+  return `${new Date(ts).toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
+}
+
 /** Small scan thumbnail; shows the file name's initials if there's no image or it fails to load. */
 export function ScanThumb({ url, fileName, className = "doc-list-thumb" }: { url: string | null; fileName: string; className?: string }) {
   const [failed, setFailed] = useState(false);

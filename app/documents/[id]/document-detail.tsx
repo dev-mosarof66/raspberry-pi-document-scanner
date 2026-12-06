@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { STAGES, type ScanJob } from "@/lib/scan-jobs";
 import { useJobs, useNotify } from "../../_components/app-shell";
-import { EmailPanel } from "../../_components/email-panel";
+import { DeliveryStatus } from "../../_components/delivery-status";
 import { Icon } from "../../_components/icon";
-import { DocumentView, StatusPill, exportHref, exportJson, formatDateTime, formatDuration, formatSize, jobDuration } from "../../_components/job-ui";
+import { DownloadMenu } from "../../_components/download-menu";
+import { DocumentView, StatusPill, formatDateTime, formatDuration, formatSize, jobDuration } from "../../_components/job-ui";
 
 async function retryJob(job: ScanJob, notify: (m: string) => void) {
   try {
@@ -34,7 +35,7 @@ export function DocumentDetail() {
         <section className="panel lc-empty">
           <div className="lc-frame"><Icon name="files" size={30} /></div>
           <h2>{loaded ? "Document not found" : "Loading document…"}</h2>
-          {loaded && <p>{id} isn&apos;t in memory. Scans are kept for the last 50 jobs and cleared when the server restarts.</p>}
+          {loaded && <p>There&apos;s no scan with the id {id}. It may have been deleted.</p>}
         </section>
       </>
     );
@@ -59,8 +60,7 @@ export function DocumentDetail() {
         </div>
         <div className="dd-actions">
           {job.status === "failed" && job.image && <button className="lc-retry" onClick={() => void retryJob(job, notify)}><Icon name="retry" size={13} /> Retry</button>}
-          {doc && <button className="filter-button" onClick={() => { void navigator.clipboard.writeText(exportJson(job)); notify("Document JSON copied"); }}><Icon name="copy" size={14} /> Copy JSON</button>}
-          {doc && <a className="filter-button dd-link" download={`${job.id}.json`} href={exportHref(job)}><Icon name="download" size={14} /> Download</a>}
+          {doc && <DownloadMenu jobId={job.id} />}
           {job.image && <a className="primary-button" href={job.image.url} target="_blank" rel="noreferrer"><Icon name="external" size={14} /> Open original</a>}
         </div>
       </header>
@@ -109,7 +109,7 @@ export function DocumentDetail() {
         </div>
       </section>
 
-      <EmailPanel job={job} notify={notify} />
+      <DeliveryStatus job={job} notify={notify} />
 
       <section className="panel screen-panel dd-timeline">
         <div className="panel-heading"><div><h2>Processing timeline</h2><p>{job.finishedAt ? `Finished in ${total}` : "In progress"}</p></div></div>

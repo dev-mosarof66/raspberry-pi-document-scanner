@@ -4,7 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ScanJob } from "@/lib/scan-jobs";
+import type { Workspace } from "@/lib/workspace-options";
 import { Icon, type IconName } from "./icon";
+import { NotificationBell } from "./notification-bell";
 
 /* ---------- live jobs (one SSE connection for the whole app) ---------- */
 
@@ -39,6 +41,10 @@ function useJobStream(): JobsState {
         return next;
       });
     });
+    source.addEventListener("removed", e => {
+      const { id } = JSON.parse(e.data) as { id: string };
+      setJobs(prev => prev.filter(j => j.id !== id));
+    });
     return () => source.close();
   }, []);
 
@@ -61,7 +67,7 @@ const nav: { label: string; items: NavItem[] }[] = [
   {
     label: "Workspace",
     items: [
-      { name: "Overview", href: "/", icon: "grid" },
+      { name: "Overview", href: "/dashboard", icon: "grid" },
       { name: "Live capture", href: "/live-capture", icon: "scan", badge: jobs => jobs.filter(j => j.status === "processing").length },
       { name: "Documents", href: "/documents", icon: "files", badge: jobs => jobs.filter(j => j.document).length },
     ],
@@ -81,7 +87,7 @@ const allItems = [...nav.flatMap(g => g.items), settingsItem];
 
 function isActive(pathname: string | null, href: string) {
   if (pathname === null) return false;
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string | null }) {
@@ -114,10 +120,85 @@ function PathAware({ render }: { render: (pathname: string | null) => ReactNode 
   return <Suspense fallback={render(null)}><WithPathname render={render} /></Suspense>;
 }
 
+/* ---------- signed-in account ---------- */
+
+export type CurrentUser = { id: string; email: string; name: string | null; deliver: boolean; extraRecipients: string[]; workspaceId: string; role: "owner" | "member" };
+type UserState = {
+  user: CurrentUser | null;
+  workspace: Workspace | null;
+  setUser: (u: CurrentUser) => void;
+  setWorkspace: (w: Workspace) => void;
+  signOut: () => Promise<void>;
+};
+
+const UserContext = createContext<UserState>({ user: null, workspace: null, setUser: () => {}, setWorkspace: () => {}, signOut: async () => {} });
+
+/** The signed-in account (null while loading), with a setter for settings changes and sign-out. */
+export function useUser() {
+  return useContext(UserContext);
+}
+
+function goToLogin() {
+  const next = window.location.pathname + window.location.search;
+  window.location.replace(next === "/dashboard" ? "/login" : `/login?next=${encodeURIComponent(next)}`);
+}
+
+/** Loads the account and workspace; an invalid session goes to /login, unfinished setup to /onboarding. */
+function useCurrentUser(): UserState {
+  const [user, setUser] = useState<CurrentUser | null>(null);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" }).then(async res => {
+      if (!active) return;
+      if (res.status === 401) {
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        goToLogin();
+        return;
+      }
+      if (!res.ok) return;
+      const data = (await res.json()) as { user: CurrentUser; workspace: Workspace | null; needsOnboarding: boolean };
+      if (data.needsOnboarding) {
+        window.location.replace("/onboarding");
+        return;
+      }
+      setUser(data.user);
+      setWorkspace(data.workspace);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  const signOut = useCallback(async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    window.location.replace("/login");
+  }, []);
+  return { user, workspace, setUser, setWorkspace, signOut };
+}
+
+/** "Mosarof Hossain" → "MH"; falls back to the email's first letters. */
+const initialsOf = (user: CurrentUser | null) => {
+  if (!user) return "";
+  const fromName = user.name?.split(/s+/).map(w => w.match(/[p{L}p{N}]/u)?.[0]).filter(Boolean).slice(0, 2).join("");
+  return (fromName || user.email.split("@")[0].replace(/[^a-z0-9]/gi, "").slice(0, 2)).toUpperCase() || "?";
+};
+
+/**
+ * The landing page (/), login and onboarding render on their own; every other page gets the dashboard shell.
+ * Reading the URL needs Suspense (see PathAware), so the fallback is the dashboard.
+ */
 export function AppShell({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<DashboardShell>{children}</DashboardShell>}><ShellGate>{children}</ShellGate></Suspense>;
+}
+
+function ShellGate({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  return pathname === "/" || pathname === "/login" || pathname === "/onboarding" ? <>{children}</> : <DashboardShell>{children}</DashboardShell>;
+}
+
+function DashboardShell({ children }: { children: ReactNode }) {
   const jobsState = useJobStream();
+  const userState = useCurrentUser();
+  const { user, workspace, signOut } = userState;
   const [toast, setToast] = useState("");
-  const [showNotifications, setShowNotifications] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const notify = useCallback((message: string) => {
@@ -127,27 +208,31 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   return (
+    <UserContext.Provider value={userState}>
     <JobsContext.Provider value={jobsState}>
       <NotifyContext.Provider value={notify}>
         <main className="app-shell">
           <aside className="sidebar">
-            <Link className="brand" href="/"><span className="brand-mark"><span /><span /><span /><span /></span><span className="brand-name">folio<span className="brand-dot">.</span></span></Link>
-            <button className="workspace-switch"><span className="workspace-avatar">N</span><span className="workspace-copy"><strong>Northstar Labs</strong><small>Free workspace</small></span><span className="switch-arrows">⌃<br />⌄</span></button>
+            <Link className="brand" href="/dashboard"><span className="brand-mark"><span /><span /><span /><span /></span><span className="brand-name">folio<span className="brand-dot">.</span></span></Link>
+            <Link className="workspace-switch" href="/settings" title="Workspace settings"><span className="workspace-avatar">{workspace?.name.trim()[0]?.toUpperCase() ?? ""}</span><span className="workspace-copy"><strong>{workspace?.name ?? " "}</strong><small>{workspace?.businessType ?? " "}</small></span><Icon name="settings" size={14} /></Link>
             <nav className="nav-groups"><PathAware render={p => <NavGroups pathname={p} />} /></nav>
             <div className="sidebar-bottom">
               <PathAware render={p => <NavLink item={settingsItem} pathname={p} />} />
               <div className="help-card"><div className="help-glow" /><span className="help-icon"><Icon name="spark" size={16} /></span><strong>Need a hand?</strong><p>Visit our help center for tips and guides.</p><button onClick={() => notify("Help center is coming soon")}>Visit help center <Icon name="arrow" size={14} /></button></div>
-              <button className="profile"><span className="profile-avatar">AM</span><span className="profile-copy"><strong>Alex Morgan</strong><small>Administrator</small></span><Icon name="more" size={18} /></button>
+              <div className="profile">
+                <span className="profile-avatar">{initialsOf(user)}</span>
+                <span className="profile-copy"><strong title={user?.email}>{user?.name ?? user?.email ?? "Loading…"}</strong><small title={user?.email}>{user ? user.email : " "}</small></span>
+                <button className="profile-signout" aria-label="Sign out" title="Sign out" onClick={() => void signOut()}><Icon name="logout" size={16} /></button>
+              </div>
             </div>
           </aside>
           <section className="main-area">
             <header className="topbar">
               <PathAware render={p => <Breadcrumb pathname={p} />} />
               <div className="top-actions">
-                <button className="icon-button search-shortcut" aria-label="Search" onClick={() => notify("Search documents and devices")}><Icon name="search" /><span>Search anything...</span><kbd>⌘ K</kbd></button>
-                <div className="notification-wrap"><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setShowNotifications(!showNotifications)}><Icon name="bell" /><i /></button>{showNotifications && <div className="notification-pop"><strong>You&apos;re all caught up</strong><span>New activity will appear here.</span></div>}</div>
+                <NotificationBell />
                 <span className="top-divider" />
-                <button className="top-avatar" aria-label="Account">AM</button>
+                <Link className="top-avatar" href="/settings" aria-label={user ? `Account: ${user.email}` : "Account"} title={user?.email}>{initialsOf(user)}</Link>
               </div>
             </header>
             <div className="page-content">
@@ -158,5 +243,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </NotifyContext.Provider>
     </JobsContext.Provider>
+    </UserContext.Provider>
   );
 }

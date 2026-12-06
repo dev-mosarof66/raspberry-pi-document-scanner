@@ -2,8 +2,8 @@
 
 import type { ScanJob } from "@/lib/scan-jobs";
 import { useJobs } from "../_components/app-shell";
-import { CopyCode } from "../_components/copy-code";
 import { Icon } from "../_components/icon";
+import { DeviceKeys } from "./device-keys";
 import { StatusPill, formatDateTime, formatDuration, jobDuration, useNow } from "../_components/job-ui";
 
 type DeviceSummary = {
@@ -81,17 +81,7 @@ export function DevicesScreen() {
           )}
         </div>
 
-        <div className="panel screen-panel">
-          <div className="panel-heading"><div><h2>Connect a Raspberry Pi</h2><p>Any device that can make an HTTP request</p></div></div>
-          <p className="screen-copy">Send each capture as <code>multipart/form-data</code> to the scan endpoint. The device appears here after its first upload.</p>
-          <CopyCode className="screen-code" code={`curl -F "image=@page.jpg" \\\n     -F "deviceId=Scanner Pi 01" \\\n     http://${host}/api/scan`} />
-          <dl className="lc-fields">
-            <div><dt>image</dt><dd>The captured page: JPEG, PNG, WebP or PDF, up to 15 MB</dd></div>
-            <div><dt>deviceId</dt><dd>A stable name for the device, e.g. Scanner Pi 01</dd></div>
-            <div><dt>Response</dt><dd>202 with a jobId; progress streams to Live capture</dd></div>
-          </dl>
-          <p className="lc-muted">Live telemetry (CPU, camera status) isn&apos;t reported by devices yet, so it isn&apos;t shown here.</p>
-        </div>
+        <DeviceKeys host={host} />
       </section>
     </>
   );

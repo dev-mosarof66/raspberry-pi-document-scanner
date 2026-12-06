@@ -40,3 +40,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# custom extraction schemas saved by the dashboard
+/data/
+
+# python
+__pycache__/
+*.pyc

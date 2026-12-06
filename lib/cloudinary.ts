@@ -32,12 +32,12 @@ export type StoredScan = {
   createdAt: string;
 };
 
-/** Upload a scanned image (or PDF) to Cloudinary and return where it lives. */
-export function uploadScan(file: Uint8Array): Promise<StoredScan> {
+/** Upload a scanned image (or PDF) to Cloudinary, in a folder per workspace, and return where it lives. */
+export function uploadScan(file: Uint8Array, workspaceId: string): Promise<StoredScan> {
   ensureConfigured();
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
-      { folder: FOLDER, resource_type: "auto" },
+      { folder: `${FOLDER}/${workspaceId}`, resource_type: "auto" },
       (err, res?: UploadApiResponse) => {
         if (err || !res) return reject(err ?? new Error("Empty Cloudinary response"));
         resolve({

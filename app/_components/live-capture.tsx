@@ -1,12 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useRef, useState, type DragEvent } from "react";
 import { STAGES, type JobStage, type ScanJob } from "@/lib/scan-jobs";
 import { useJobs, useNotify } from "./app-shell";
 import { CopyCode } from "./copy-code";
 import { Icon } from "./icon";
-import { DocumentView, StatusPill, formatDuration, formatSize, formatTime, isSameDay, jobDuration, useNow } from "./job-ui";
+import { DocThumb, DocumentView, StatusPill, formatDuration, formatSize, formatTime, isSameDay, jobDuration, scannedLabel, useNow } from "./job-ui";
 
 function stageDuration(stage: JobStage, now: number) {
   if (!stage.startedAt) return null;
@@ -26,7 +26,6 @@ function buildSparkline(values: number[]) {
 export function LiveCapture() {
   const { jobs, connection } = useJobs();
   const notify = useNotify();
-  const router = useRouter();
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -162,7 +161,8 @@ export function LiveCapture() {
                 <strong>Waiting for a capture</strong>
                 <span>Drop an image here, or send one from a device</span>
               </div>
-              <CopyCode className="lc-code-small" code={`curl -F "image=@page.jpg" \\
+              <CopyCode className="lc-code-small" code={`curl -H "Authorization: Bearer $FOLIO_KEY" \\
+     -F "image=@page.jpg" \\
      -F "deviceId=Scanner Pi 01" \\
      http://${typeof window === "undefined" ? "localhost:3001" : window.location.host}/api/scan`} />
             </>
@@ -209,29 +209,41 @@ export function LiveCapture() {
 
       <section className="panel lc-queue">
         <div className="panel-heading"><div><h2>Today&apos;s scans <span className="count-pill">{todays.length}</span></h2><p>Scans received today · open one to see its details</p></div></div>
-        <div className="lc-table">
-          <div className="lc-row lc-head"><span>JOB</span><span>DEVICE</span><span>RECEIVED</span><span>PROGRESS</span><span>DURATION</span><span>STATUS</span><span /></div>
-          {todays.length === 0 && <p className="lc-muted">No scans yet today.</p>}
-          {todays.map(job => {
-            const done = job.stages.filter(s => s.status === "done").length;
-            // Failed scans have nothing to show yet, so they don't open: they offer Retry instead.
-            const failedRun = job.status === "failed";
-            const open = () => router.push(`/documents/${job.id}`);
-            const rowProps = failedRun
-              ? { title: job.error }
-              : { onClick: open, role: "link", tabIndex: 0, "aria-label": `Open ${job.document?.title ?? job.id}`, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter") open(); } };
-            return (
-              <div key={job.id} className={`lc-row ${job.id === active?.id ? "lc-selected" : ""} ${failedRun ? "lc-row-failed" : ""}`} {...rowProps}>
-                <span className="lc-job"><strong>{job.document?.title ?? job.fileName}</strong><small>{failedRun ? job.error : job.id}</small></span>
-                <span className="lc-cell">{job.deviceId}</span>
-                <span className="lc-cell">{formatTime(job.createdAt)}</span>
-                <span className="lc-progress"><i className={job.status === "failed" ? "bad" : ""} style={{ width: `${(done / STAGES.length) * 100}%` }} /></span>
-                <span className="lc-cell">{formatDuration(jobDuration(job, now))}</span>
+        <div className="document-table">
+          <div className="table-head"><span>DOCUMENT</span><span>TYPE</span><span>SCANNED</span><span>DEVICE</span><span>STATUS</span><span /></div>
+          {todays.length === 0 && <p className="lc-muted" style={{ padding: "18px 0" }}>No scans yet today.</p>}
+          {todays.map((job, i) => {
+            const title = job.document?.title ?? job.fileName;
+            const running = STAGES.find(def => job.stages.find(s => s.key === def.key)?.status === "running");
+            const sub = job.status === "failed"
+              ? job.error ?? "Processing failed"
+              : job.status === "processing"
+                ? `${running ? `${running.label}…` : "Queued…"} · ${formatDuration(jobDuration(job, now))}`
+                : `${job.id} · ${formatDuration(jobDuration(job, now))}`;
+            const cells = (
+              <>
+                <div className="doc-name">
+                  <DocThumb title={title} index={i} />
+                  <span className="doc-title"><strong>{job.status === "processing" && !job.document ? "Processing…" : title}</strong><small className={job.status === "failed" ? "doc-sub-bad" : ""} title={sub}>{sub}</small></span>
+                </div>
+                <span className="doc-type">{job.document?.documentType ?? "—"}</span>
+                <span className="doc-time">{scannedLabel(job.createdAt, now)}</span>
+                <span className="doc-device">{job.deviceId}</span>
                 <span><StatusPill status={job.status} /></span>
-                {failedRun
-                  ? <button className="lc-retry" disabled={!job.image} title={job.image ? `Retry ${job.id}` : "The image wasn't stored, so this scan can't be retried"} onClick={() => void retry(job)}><Icon name="retry" size={12} /> Retry</button>
-                  : <span className="row-action"><Icon name="chevron" size={16} /></span>}
+              </>
+            );
+            const rowClass = `table-row ${job.id === active?.id ? "table-row-selected" : ""}`;
+            // Failed scans have nothing to open yet, so they offer Retry instead of a link.
+            return job.status === "failed" ? (
+              <div key={job.id} className={rowClass}>
+                {cells}
+                <button className="row-action" disabled={!job.image} aria-label={`Retry ${job.id}`} title={job.image ? `Retry ${job.id}` : "The image wasn't stored, so this scan can't be retried"} onClick={() => void retry(job)}><Icon name="retry" size={14} /></button>
               </div>
+            ) : (
+              <Link key={job.id} href={`/documents/${job.id}`} className={rowClass} aria-label={`Open ${title}`}>
+                {cells}
+                <span className="row-action"><Icon name="chevron" size={17} /></span>
+              </Link>
             );
           })}
         </div>
