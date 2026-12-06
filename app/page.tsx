@@ -1,74 +1,277 @@
-"use client";
+import type { Metadata } from "next";
+import Link from "next/link";
+import "./landing.css";
 
-import { useState, type ReactNode } from "react";
+export const metadata: Metadata = {
+  title: "Folio · Turn paper into structured data",
+  description: "Point a Raspberry Pi camera at any document. Folio reads it, pulls out the fields you define, and delivers clean data in seconds.",
+};
 
-type IconName = "grid" | "scan" | "files" | "cpu" | "sliders" | "settings" | "search" | "bell" | "chevron" | "arrow" | "plus" | "more" | "camera" | "check" | "clock" | "wifi" | "external" | "download" | "close" | "spark" | "upload";
+const FEATURES = [
+  { title: "Any camera, any device", body: "A Raspberry Pi with a camera module, a phone, or a folder watcher. One small agent queues captures offline and uploads when it can.", icon: "camera" },
+  { title: "Your fields, every time", body: "Define a schema once: invoice number, total, due date. Folio fills in exactly those fields and flags anything it couldn't find.", icon: "schema" },
+  { title: "Reads real-world paper", body: "Choose Gemini or LlamaParse for text extraction. Handwriting, tables, receipts and non-Latin scripts such as Bengali all work.", icon: "text" },
+  { title: "Live as it happens", body: "Watch each scan move from upload to validated document in real time, with a notification the moment it's ready or needs a retry.", icon: "pulse" },
+  { title: "Export anywhere", body: "Download a print-ready PDF with the original scan attached, or JSON for your own systems. Every document has a stable ID.", icon: "export" },
+  { title: "Delivered to your inbox", body: "Finished documents are emailed to your team automatically, so the data lands where work already happens.", icon: "mail" },
+];
 
-function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
-  const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
-  const paths: Record<IconName, ReactNode> = {
-    grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
-    scan: <><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" /><path d="M4 12h16" /></>,
-    files: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h6" /></>,
-    cpu: <><rect x="5" y="5" width="14" height="14" rx="2" /><path d="M9 9h6v6H9zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m-4 6h4m14-6h4m-4 6h4" /></>,
-    sliders: <><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M2 14h4m4-6h4m4 8h4" /></>,
-    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2L5.9 12l1.4-2.4 1.7.7a8 8 0 0 1 1.7-1L11 7.5h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 1.9z" /></>,
-    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
-    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></>,
-    chevron: <path d="m9 18 6-6-6-6" />, arrow: <><path d="M7 17 17 7M7 7h10v10" /></>, plus: <><path d="M12 5v14M5 12h14" /></>,
-    more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>, camera: <><path d="M14 5h-4L8 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" /><circle cx="12" cy="13" r="3" /></>,
-    check: <path d="m5 12 4 4L19 6" />, clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>, wifi: <><path d="M5 12.5a11 11 0 0 1 14 0M2 9a16 16 0 0 1 20 0M8.5 16a5.5 5.5 0 0 1 7 0M12 20h.01" /></>, external: <><path d="M14 3h7v7m0-7-9 9" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></>, download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></>, close: <><path d="m18 6-12 12M6 6l12 12" /></>, spark: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3zM19 14l1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14z" /></>, upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /></>
-  };
-  return <svg {...common}>{paths[name]}</svg>;
+const STEPS = [
+  { n: "01", title: "Capture", body: "Press the button on your Pi, or drop a photo in. The original image is stored safely for review." },
+  { n: "02", title: "Extract", body: "The page is transcribed, then structured against the schema you chose, then validated." },
+  { n: "03", title: "Use it", body: "Search it in the dashboard, export it as PDF or JSON, and get it in your inbox." },
+];
+
+const FAQ = [
+  { q: "What hardware do I need?", a: "Any Raspberry Pi with a camera module works, and the agent also runs on a regular computer with a camera or a watched folder. You can upload from the browser too." },
+  { q: "Which documents can it read?", a: "Invoices, receipts, ID cards, letters, forms and handwritten notes. Auto-detect handles a mix of document types; schemas give you consistent fields for one type." },
+  { q: "Can I define my own fields?", a: "Yes. Build a schema in the editor or paste standard JSON Schema. Each field has a type (text, number, date, yes/no, list), instructions for the model, and a required flag." },
+  { q: "What languages are supported?", a: "Extraction works across many languages and scripts, including Bengali. PDF exports keep the original script intact." },
+  { q: "How much does it cost?", a: "Folio is free while in early access. Paid plans for teams and higher volumes will come later, and early users will hear first." },
+];
+
+function FeatureIcon({ name }: { name: string }) {
+  const p = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  switch (name) {
+    case "camera": return <svg {...p}><path d="M14 5h-4L8 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" /><circle cx="12" cy="13" r="3" /></svg>;
+    case "schema": return <svg {...p}><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M2 14h4m4-6h4m4 8h4" /></svg>;
+    case "text": return <svg {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h6" /></svg>;
+    case "pulse": return <svg {...p}><path d="M3 12h4l3-8 4 16 3-8h4" /></svg>;
+    case "export": return <svg {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>;
+    default: return <svg {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>;
+  }
 }
 
-const nav = [
-  { label: "Workspace", items: [{ name: "Overview", icon: "grid" }, { name: "Live capture", icon: "scan", badge: "2" }, { name: "Documents", icon: "files", badge: "12" }] },
-  { label: "Manage", items: [{ name: "Devices", icon: "cpu" }, { name: "AI models", icon: "spark" }, { name: "Schemas", icon: "sliders" }] },
-];
+function Brand() {
+  return <span className="brand lp-brand"><span className="brand-mark"><span /><span /><span /><span /></span><span className="brand-name">folio<span className="brand-dot">.</span></span></span>;
+}
 
-const documents = [
-  { title: "Academic transcript", id: "DOC-2024-0842", type: "Certificate", time: "Today, 10:42 AM", device: "Scanner Pi 01", status: "Needs review", initials: "AT", tone: "lavender" },
-  { title: "Invoice #INV-2081", id: "DOC-2024-0841", type: "Invoice", time: "Today, 10:28 AM", device: "Scanner Pi 02", status: "Approved", initials: "IN", tone: "peach" },
-  { title: "National ID card", id: "DOC-2024-0840", type: "Identity", time: "Today, 9:56 AM", device: "Scanner Pi 01", status: "Processing", initials: "ID", tone: "mint" },
-];
-
-export default function Home() {
-  const [active, setActive] = useState("Overview");
-  const [capturing, setCapturing] = useState(false);
-  const [toast, setToast] = useState("");
-  const [showNotifications, setShowNotifications] = useState(false);
-  function notify(message: string) { setToast(message); window.setTimeout(() => setToast(""), 2600); }
+/** A static, animated picture of a scan moving through the pipeline. Decorative only. */
+function HeroVisual() {
+  const stages = ["Image received", "Stored", "Text extraction", "Document generation", "Validation", "Completed"];
+  const fields = [["Merchant", "Greenleaf Cafe"], ["Date", "2026-12-05"], ["Total", "16.54"], ["Items", "Cappuccino ×2, Croissant, Orange juice"]];
   return (
-    <main className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="#overview"><span className="brand-mark"><span /><span /><span /><span /></span><span className="brand-name">folio<span className="brand-dot">.</span></span></a>
-        <button className="workspace-switch"><span className="workspace-avatar">N</span><span className="workspace-copy"><strong>Northstar Labs</strong><small>Free workspace</small></span><span className="switch-arrows">⌃<br />⌄</span></button>
-        <div className="nav-groups">{nav.map(group => <div className="nav-group" key={group.label}><div className="nav-label">{group.label}</div>{group.items.map(item => <button key={item.name} onClick={() => { setActive(item.name); if (item.name !== "Overview") notify(`${item.name} workspace selected`); }} className={`nav-item ${active === item.name ? "active" : ""}`}><Icon name={item.icon as IconName} /><span>{item.name}</span>{item.badge && <span className="nav-badge">{item.badge}</span>}</button>)}</div>)}</div>
-        <div className="sidebar-bottom"><button className="nav-item" onClick={() => notify("Settings are up to date")}><Icon name="settings" /><span>Settings</span></button><div className="help-card"><div className="help-glow" /><span className="help-icon"><Icon name="spark" size={16} /></span><strong>Need a hand?</strong><p>Visit our help center for tips and guides.</p><button onClick={() => notify("Help center is coming soon")}>Visit help center <Icon name="arrow" size={14} /></button></div><button className="profile"><span className="profile-avatar">AM</span><span className="profile-copy"><strong>Alex Morgan</strong><small>Administrator</small></span><Icon name="more" size={18} /></button></div>
-      </aside>
-      <section className="main-area" id="overview">
-        <header className="topbar"><div className="breadcrumb">Workspace <Icon name="chevron" size={14} /><strong>{active}</strong></div><div className="top-actions"><button className="icon-button search-shortcut" aria-label="Search" onClick={() => notify("Search documents and devices")}><Icon name="search" /><span>Search anything...</span><kbd>⌘ K</kbd></button><div className="notification-wrap"><button className="icon-button notification-button" aria-label="Notifications" onClick={() => setShowNotifications(!showNotifications)}><Icon name="bell" /><i /></button>{showNotifications && <div className="notification-pop"><strong>You&apos;re all caught up</strong><span>New activity will appear here.</span></div>}</div><span className="top-divider" /><button className="top-avatar" aria-label="Account">AM</button></div></header>
-        <div className="page-content">
-          <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> SATURDAY, DECEMBER 5, 2026</div><h1>Good morning, Alex <span className="wave">✳</span></h1><p className="subtitle">Here&apos;s what&apos;s happening with your documents today.</p></div><button className="primary-button" onClick={() => { setActive("Live capture"); notify("Choose a connected device to start scanning"); }}><Icon name="plus" size={17} /> New scan</button></div>
-
-          <section className="metrics-grid" aria-label="Workspace metrics">
-            <article className="metric-card"><div className="metric-top"><span>Documents scanned</span><span className="metric-icon metric-purple"><Icon name="files" size={17} /></span></div><div className="metric-value">1,284 <span className="metric-change positive">↗ 12.8%</span></div><div className="metric-foot">vs. 1,138 last month</div><div className="sparkline purple-line"><svg viewBox="0 0 120 30" preserveAspectRatio="none"><path d="M0 24 C12 22 12 18 24 21 S39 24 49 16 66 19 76 12 90 16 100 8 111 11 120 3" /></svg></div></article>
-            <article className="metric-card"><div className="metric-top"><span>Processing rate</span><span className="metric-icon metric-green"><Icon name="check" size={17} /></span></div><div className="metric-value">98.4<span className="unit">%</span> <span className="metric-change positive">↗ 2.4%</span></div><div className="metric-foot">1,263 successful · 21 failed</div><div className="sparkline green-line"><svg viewBox="0 0 120 30" preserveAspectRatio="none"><path d="M0 21 C12 17 17 23 27 17 S39 19 50 12 67 18 77 8 92 12 102 6 112 9 120 2" /></svg></div></article>
-            <article className="metric-card"><div className="metric-top"><span>Avg. processing time</span><span className="metric-icon metric-blue"><Icon name="clock" size={17} /></span></div><div className="metric-value">4.2 <span className="unit">sec</span> <span className="metric-change positive">↘ 0.8s</span></div><div className="metric-foot">Faster than last week</div><div className="sparkline blue-line"><svg viewBox="0 0 120 30" preserveAspectRatio="none"><path d="M0 5 C12 8 16 3 27 11 S39 9 48 15 67 11 76 17 90 11 100 21 112 17 120 26" /></svg></div></article>
-            <article className="metric-card"><div className="metric-top"><span>Connected devices</span><span className="metric-icon metric-orange"><Icon name="cpu" size={17} /></span></div><div className="metric-value">8 <span className="metric-muted">/ 10</span> <span className="online-inline"><i /> 8 online</span></div><div className="metric-foot">2 devices need attention</div><div className="device-pips"><i /><i /><i /><i /><i /><i /><i /><i /><i className="pip-off" /><i className="pip-off" /></div></article>
-          </section>
-
-          <section className="content-grid"><div className="panel activity-panel"><div className="panel-heading"><div><h2>Scanning activity</h2><p>Document volume over time</p></div><button className="select-button" onClick={() => notify("Showing the last 7 days")}>Last 7 days <span>⌄</span></button></div><div className="chart-summary"><strong>342 <span>documents</span></strong><span className="chart-compare">↗ 18.2% <span>vs. previous week</span></span></div><div className="chart"><div className="chart-y"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div><div className="chart-main"><div className="gridline g1" /><div className="gridline g2" /><div className="gridline g3" /><div className="gridline g4" /><div className="gridline g5" /><svg className="chart-svg" viewBox="0 0 700 190" preserveAspectRatio="none" aria-label="Document volume chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#7967ed" stopOpacity=".18" /><stop offset="100%" stopColor="#7967ed" stopOpacity="0" /></linearGradient></defs><path className="area" d="M0 143 C38 130 52 115 93 128 S147 119 187 96 238 115 280 88 330 101 373 67 421 83 466 73 515 92 558 50 613 63 653 28 682 48 700 22 V190 H0Z" /><path className="chart-stroke" d="M0 143 C38 130 52 115 93 128 S147 119 187 96 238 115 280 88 330 101 373 67 421 83 466 73 515 92 558 50 613 63 653 28 682 48 700 22" /><circle cx="466" cy="73" r="4" className="chart-point" /></svg><div className="chart-tooltip"><strong>64 documents</strong><span>Wednesday, Dec 2</span></div><div className="chart-x"><span>Sun, 29</span><span>Mon, 30</span><span>Tue, 1</span><span>Wed, 2</span><span>Thu, 3</span><span>Fri, 4</span><span>Sat, 5</span></div></div></div><div className="chart-legend"><span><i className="legend-purple" /> Documents scanned</span><span><i className="legend-dash" /> Daily average</span></div></div>
-
-            <div className="panel devices-panel"><div className="panel-heading"><div><h2>Device health</h2><p>Your scanning fleet</p></div><button className="text-action" onClick={() => { setActive("Devices"); notify("Device fleet selected"); }}>View all <Icon name="arrow" size={14} /></button></div><div className="device-list"><div className="device-row"><span className="device-icon"><Icon name="cpu" /></span><div className="device-info"><strong>Scanner Pi 01</strong><span><i className="status-dot" /> Online <b>·</b> 192.168.1.42</span></div><div className="device-health"><span>CPU</span><strong>24%</strong><div className="mini-bar"><i style={{ width: "24%" }} /></div></div><button className="more-button" aria-label="Device options"><Icon name="more" /></button></div><div className="device-row"><span className="device-icon"><Icon name="cpu" /></span><div className="device-info"><strong>Scanner Pi 02</strong><span><i className="status-dot" /> Online <b>·</b> 192.168.1.43</span></div><div className="device-health"><span>CPU</span><strong>38%</strong><div className="mini-bar"><i style={{ width: "38%" }} /></div></div><button className="more-button" aria-label="Device options"><Icon name="more" /></button></div><div className="device-row"><span className="device-icon"><Icon name="cpu" /></span><div className="device-info"><strong>Scanner Pi 03</strong><span><i className="status-dot" /> Online <b>·</b> 192.168.1.44</span></div><div className="device-health"><span>CPU</span><strong>61%</strong><div className="mini-bar"><i className="bar-warn" style={{ width: "61%" }} /></div></div><button className="more-button" aria-label="Device options"><Icon name="more" /></button></div><div className="device-row offline-row"><span className="device-icon"><Icon name="cpu" /></span><div className="device-info"><strong>Scanner Pi 04</strong><span><i className="status-dot off" /> Offline <b>·</b> Last seen 2h ago</span></div><div className="device-health"><span>CPU</span><strong className="muted-value">—</strong><div className="mini-bar"><i className="bar-off" /></div></div><button className="more-button" aria-label="Device options"><Icon name="more" /></button></div></div><button className="add-device" onClick={() => notify("Device registration is ready to configure")}><Icon name="plus" size={16} /> Register a device</button></div></section>
-
-          <section className="panel documents-panel"><div className="panel-heading"><div><h2>Recent documents <span className="count-pill">12</span></h2><p>Your latest scans and their status</p></div><div className="document-actions"><button className="filter-button" onClick={() => notify("Document filters opened")}><Icon name="sliders" size={15} /> Filter</button><button className="text-action" onClick={() => { setActive("Documents"); notify("Document library selected"); }}>View all <Icon name="arrow" size={14} /></button></div></div><div className="document-table"><div className="table-head"><span>DOCUMENT</span><span>TYPE</span><span>SCANNED</span><span>DEVICE</span><span>STATUS</span><span /></div>{documents.map(doc => <div className="table-row" key={doc.id}><div className="doc-name"><span className={`doc-thumb ${doc.tone}`}><span>{doc.initials}</span><i /></span><span className="doc-title"><strong>{doc.title}</strong><small>{doc.id}</small></span></div><span className="doc-type">{doc.type}</span><span className="doc-time">{doc.time}</span><span className="doc-device">{doc.device}</span><span><span className={`status-pill ${doc.status.toLowerCase().replace(" ", "-")}`}><i />{doc.status}</span></span><button className="row-action" aria-label={`Open ${doc.title}`} onClick={() => notify(`${doc.title} opened for review`)}><Icon name="chevron" size={17} /></button></div>)}</div><button className="mobile-view-all" onClick={() => setActive("Documents")}>View all documents <Icon name="arrow" size={14} /></button></section>
-
-          <section className="bottom-grid"><div className="panel model-panel"><div className="panel-heading"><div><h2>AI model performance</h2><p>Active extraction engine</p></div><button className="more-button" aria-label="Model options"><Icon name="more" /></button></div><div className="model-info"><span className="model-mark"><Icon name="spark" size={19} /></span><div><strong>PaddleOCR-VL</strong><span>Document understanding <i className="status-dot" /> Active</span></div><span className="model-version">v1.2.0</span></div><div className="model-stats"><div><span>Avg. accuracy</span><strong>96.8%</strong><div className="progress-track"><i style={{ width: "96.8%" }} /></div></div><div><span>Avg. inference</span><strong>1.84s</strong><div className="progress-track cool"><i style={{ width: "74%" }} /></div></div></div><button className="model-link" onClick={() => { setActive("AI models"); notify("Model settings selected"); }}>Manage models <Icon name="arrow" size={14} /></button></div><div className="panel capture-panel"><div className="capture-copy"><span className="capture-kicker"><i /> READY TO SCAN</span><h2>Everything in<br />one clear shot.</h2><p>Your camera is ready. Start a scan from any connected device.</p><button className="capture-button" onClick={() => { setCapturing(true); window.setTimeout(() => setCapturing(false), 2000); notify(capturing ? "Capture is processing" : "Capture request sent to Scanner Pi 01"); }}><Icon name="camera" size={16} />{capturing ? "Capturing…" : "Open camera"}<Icon name="arrow" size={14} /></button></div><div className="capture-illustration"><div className="glow-orb" /><div className="scan-frame"><span className="corner tl" /><span className="corner tr" /><span className="corner bl" /><span className="corner br" /><div className="paper"><i /><i /><i /><i /><b /></div></div><div className="scan-rays">✳</div></div></div></section>
-          <footer className="footer"><span>© 2024 Folio Technologies</span><span><i className="status-dot" /> All systems operational</span><a href="#overview">Privacy <span>·</span> Support</a></footer>
+    <div className="lp-visual" aria-hidden="true">
+      <div className="lp-window">
+        <div className="lp-window-bar"><i /><i /><i /><span>Live capture</span><em><b /> Live</em></div>
+        <div className="lp-window-body">
+          <div className="lp-paper">
+            <strong>GREENLEAF CAFE</strong>
+            <span>12 Market Street</span>
+            <span className="lp-gap">Cappuccino x2 <b>8.00</b></span>
+            <span>Croissant x1 <b>3.50</b></span>
+            <span>Orange juice x1 <b>4.25</b></span>
+            <span className="lp-gap lp-total">TOTAL <b>16.54</b></span>
+            <div className="lp-scanline" />
+          </div>
+          <ol className="lp-stages">
+            {stages.map((s, i) => <li key={s} style={{ animationDelay: `${i * 0.55}s` }}><i />{s}</li>)}
+          </ol>
         </div>
-      </section>{toast && <div className="toast"><span className="toast-check"><Icon name="check" size={14} /></span>{toast}<button aria-label="Dismiss" onClick={() => setToast("")}><Icon name="close" size={14} /></button></div>}
-    </main>
+        <div className="lp-result">
+          <div className="lp-result-head"><span className="lp-tag">Receipt</span><strong>Greenleaf Cafe Receipt</strong><span className="lp-ok">Validated</span></div>
+          <dl>{fields.map(([k, v], i) => <div key={k} style={{ animationDelay: `${i * 0.12}s` }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function LandingPage() {
+  return (
+    <div className="lp">
+      <header className="lp-nav">
+        <div className="lp-wrap lp-nav-inner">
+          <Link href="/" aria-label="Folio home"><Brand /></Link>
+          <nav aria-label="Sections">
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <div className="lp-nav-cta">
+            <Link className="lp-link" href="/login">Sign in</Link>
+            <Link className="lp-btn" href="/login">Start free</Link>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section className="lp-hero">
+          <div className="lp-wrap lp-hero-grid">
+            <div className="lp-hero-copy">
+              <span className="lp-eyebrow"><b /> Early access · free while in beta</span>
+              <h1>Turn paper into <span>structured data</span> the moment it&apos;s scanned.</h1>
+              <p>Point a Raspberry Pi camera at any document. Folio reads it, pulls out exactly the fields you define, and delivers clean, validated data in seconds.</p>
+              <div className="lp-hero-cta">
+                <Link className="lp-btn lp-btn-lg" href="/login">Start free <span aria-hidden="true">→</span></Link>
+                <a className="lp-btn-ghost lp-btn-lg" href="#how">See how it works</a>
+              </div>
+              <ul className="lp-checks">
+                <li>No credit card</li>
+                <li>Works with any camera</li>
+                <li>PDF and JSON export</li>
+              </ul>
+            </div>
+            <HeroVisual />
+          </div>
+        </section>
+
+        <section id="features" className="lp-section">
+          <div className="lp-wrap">
+            <div className="lp-head">
+              <span className="lp-kicker">Features</span>
+              <h2>Everything between the paper and your systems</h2>
+              <p>Capture, extraction, validation and delivery in one place, built for teams that still handle real documents.</p>
+            </div>
+            <div className="lp-features">
+              {FEATURES.map(f => (
+                <article key={f.title} className="lp-feature">
+                  <span className="lp-feature-icon"><FeatureIcon name={f.icon} /></span>
+                  <h3>{f.title}</h3>
+                  <p>{f.body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="how" className="lp-section lp-alt">
+          <div className="lp-wrap">
+            <div className="lp-head">
+              <span className="lp-kicker">How it works</span>
+              <h2>From capture to clean data in three steps</h2>
+            </div>
+            <ol className="lp-steps">
+              {STEPS.map(s => (
+                <li key={s.n}><span className="lp-step-n">{s.n}</span><h3>{s.title}</h3><p>{s.body}</p></li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="lp-section">
+          <div className="lp-wrap lp-split">
+            <div className="lp-split-copy">
+              <span className="lp-kicker">Custom schemas</span>
+              <h2>Tell Folio what matters. Get the same fields every time.</h2>
+              <p>Describe a document type once with typed fields and plain-language instructions. Folio fills them in, checks the types, and tells you which required fields were missing, instead of guessing.</p>
+              <ul className="lp-list">
+                <li>Start from Invoice, Receipt or ID card templates</li>
+                <li>Edit as a form or paste standard JSON Schema</li>
+                <li>Devices can request a schema per scan</li>
+              </ul>
+            </div>
+            <pre className="lp-code" aria-label="Example schema">{`{
+  "title": "Invoice",
+  "type": "object",
+  "properties": {
+    "invoice_number": { "type": "string" },
+    "invoice_date":   { "type": "string", "format": "date" },
+    "supplier":       { "type": "string" },
+    "total":          { "type": "number" },
+    "line_items":     { "type": "array",
+                        "items": { "type": "string" } }
+  },
+  "required": ["invoice_number", "total"]
+}`}</pre>
+          </div>
+        </section>
+
+        <section className="lp-section lp-alt">
+          <div className="lp-wrap lp-split lp-split-rev">
+            <pre className="lp-code lp-term" aria-label="Raspberry Pi setup">{`$ FOLIO_SERVER=https://your-folio \\
+  FOLIO_TRIGGER=button \\
+  python3 scanner_agent.py
+
+capture-0001.jpg: JOB-5F332AA3 → /live-capture
+capture-0002.jpg: JOB-60951D57 → /live-capture`}</pre>
+            <div className="lp-split-copy">
+              <span className="lp-kicker">Raspberry Pi agent</span>
+              <h2>Built for the scanner on the shelf</h2>
+              <p>A single Python file with no extra packages. Trigger captures with a GPIO button, a key press, a timer, or a watched folder. If the network drops, scans wait in a queue and upload when it&apos;s back.</p>
+              <ul className="lp-list">
+                <li>Runs as a systemd service</li>
+                <li>Offline queue with automatic retry</li>
+                <li>Picamera2 or rpicam-still</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="pricing" className="lp-section">
+          <div className="lp-wrap">
+            <div className="lp-head">
+              <span className="lp-kicker">Pricing</span>
+              <h2>Free while in early access</h2>
+              <p>Use every feature at no cost while Folio is in beta. Paid plans will come later, and early users will hear first.</p>
+            </div>
+            <div className="lp-plans">
+              <article className="lp-plan lp-plan-main">
+                <span className="lp-plan-badge">Available now</span>
+                <h3>Early access</h3>
+                <p className="lp-price">Free <span>during beta</span></p>
+                <ul className="lp-list">
+                  <li>Unlimited devices</li>
+                  <li>Custom schemas and templates</li>
+                  <li>Gemini and LlamaParse extraction</li>
+                  <li>PDF and JSON export</li>
+                  <li>Email delivery and live notifications</li>
+                </ul>
+                <Link className="lp-btn lp-btn-block" href="/login">Start free</Link>
+              </article>
+              <article className="lp-plan">
+                <span className="lp-plan-badge lp-muted-badge">Coming later</span>
+                <h3>Teams</h3>
+                <p className="lp-price lp-price-soft">Plans for teams <span>and higher volumes</span></p>
+                <ul className="lp-list">
+                  <li>Shared workspaces and roles</li>
+                  <li>Higher monthly scan volumes</li>
+                  <li>Priority processing</li>
+                </ul>
+                <span className="lp-btn-ghost lp-btn-block lp-disabled" aria-disabled="true">Not available yet</span>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section id="faq" className="lp-section lp-alt">
+          <div className="lp-wrap lp-faq-wrap">
+            <div className="lp-head"><span className="lp-kicker">FAQ</span><h2>Questions, answered</h2></div>
+            <div className="lp-faq">
+              {FAQ.map(f => (
+                <details key={f.q}>
+                  <summary>{f.q}</summary>
+                  <p>{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-section">
+          <div className="lp-wrap">
+            <div className="lp-cta">
+              <h2>Your next scan could already be data.</h2>
+              <p>Sign in with your email to create a workspace. It takes under a minute.</p>
+              <Link className="lp-btn lp-btn-lg lp-btn-light" href="/login">Start free <span aria-hidden="true">→</span></Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="lp-footer">
+        <div className="lp-wrap lp-footer-inner">
+          <Brand />
+          <nav aria-label="Footer">
+            <a href="#features">Features</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#faq">FAQ</a>
+            <Link href="/login">Sign in</Link>
+          </nav>
+          <span>© 2026 Folio</span>
+        </div>
+      </footer>
+    </div>
   );
 }

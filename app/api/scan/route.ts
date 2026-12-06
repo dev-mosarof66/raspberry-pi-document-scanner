@@ -1,10 +1,38 @@
-import { deleteScan, uploadScan } from "@/lib/cloudinary";
-import { extractDocumentText } from "@/lib/gemini";
+import { after } from "next/server";
+import { GEMINI_MODEL } from "@/lib/gemini";
+import { createJob, ensureJobsLoaded, setStage } from "@/lib/job-store";
+import { runScanJob } from "@/lib/pipeline";
+import { getActiveSchema, listSchemas } from "@/lib/schema-store";
+import { currentUser } from "@/lib/auth";
+import { keyFromRequest, workspaceForKey } from "@/lib/device-keys";
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
-/** POST multipart/form-data with an `image` field → { text, image } */
+// Background processing runs inside this request's lifetime (see `after`).
+export const maxDuration = 300;
+
+/**
+ * Authenticate with a device key (Authorization: Bearer folio_…, created on the
+ * Devices screen) or, from the dashboard, the session cookie. The scan goes to
+ * that key's (or person's) workspace.
+ *
+ * POST multipart/form-data:
+ *   image     the captured page (image/* or application/pdf), required
+ *   deviceId  name of the device that captured it, optional
+ *   schema    extraction schema id or name, optional (defaults to the active schema)
+ *
+ * Responds 202 immediately with { jobId, job }. Follow progress on
+ * GET /api/jobs/stream (live) or GET /api/jobs/{jobId}.
+ */
 export async function POST(request: Request) {
+  const key = keyFromRequest(request);
+  const device = key ? await workspaceForKey(key) : null;
+  if (key && !device) return Response.json({ error: "That device key is invalid or has been revoked." }, { status: 401 });
+  const workspaceId = device?.workspaceId ?? (await currentUser())?.workspaceId;
+  if (!workspaceId) {
+    return Response.json({ error: 'Send a device key as "Authorization: Bearer <key>". Create one on the Devices screen.' }, { status: 401 });
+  }
+  await ensureJobsLoaded();
   const form = await request.formData().catch(() => null);
   const file = form?.get("image");
 
@@ -12,33 +40,38 @@ export async function POST(request: Request) {
     return Response.json({ error: "Send an image in the 'image' form field." }, { status: 400 });
   }
   if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
-    return Response.json({ error: `Unsupported file type: ${file.type}` }, { status: 415 });
+    return Response.json({ error: `Unsupported file type: ${file.type || "unknown"}` }, { status: 415 });
   }
   if (file.size > MAX_BYTES) {
     return Response.json({ error: "File is larger than 15 MB." }, { status: 413 });
   }
 
+  const deviceField = form?.get("deviceId");
+  const deviceId = (typeof deviceField === "string" && deviceField.trim().slice(0, 64)) || device?.keyName || "Unknown device";
+
+  const schemaField = form?.get("schema");
+  const wanted = typeof schemaField === "string" ? schemaField.trim().toLowerCase() : "";
+  const schema = wanted
+    ? (await listSchemas(workspaceId)).schemas.find(s => s.id === wanted || s.name.toLowerCase() === wanted)
+    : await getActiveSchema(workspaceId);
+  if (!schema) {
+    return Response.json({ error: `Unknown schema: ${String(schemaField).slice(0, 60)}` }, { status: 400 });
+  }
+
   const bytes = new Uint8Array(await file.arrayBuffer());
 
-  // Store the image and extract text in parallel.
-  const [stored, extracted] = await Promise.allSettled([
-    uploadScan(bytes),
-    extractDocumentText(bytes, file.type),
-  ]);
+  const job = createJob({
+    workspaceId,
+    deviceId,
+    fileName: file.name || "capture",
+    mimeType: file.type,
+    sizeBytes: file.size,
+    model: GEMINI_MODEL,
+    schema: { id: schema.id, name: schema.name },
+  });
+  setStage(job.id, "received", "done", `${Math.round(file.size / 1024)} KB from ${deviceId}`);
 
-  if (extracted.status === "rejected") {
-    console.error("[scan] Gemini request failed:", extracted.reason);
-    // Don't keep an orphaned image when the scan itself failed.
-    if (stored.status === "fulfilled") {
-      await deleteScan(stored.value.publicId).catch((e) => console.error("[scan] cleanup failed:", e));
-    }
-    return Response.json({ error: "Text extraction failed." }, { status: 502 });
-  }
+  after(() => runScanJob(job.id, bytes));
 
-  if (stored.status === "rejected") {
-    console.error("[scan] Cloudinary upload failed:", stored.reason);
-    return Response.json({ text: extracted.value, image: null, warning: "Image could not be stored." });
-  }
-
-  return Response.json({ text: extracted.value, image: stored.value });
+  return Response.json({ jobId: job.id, job }, { status: 202, headers: { Location: `/api/jobs/${job.id}` } });
 }
