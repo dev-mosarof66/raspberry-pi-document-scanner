@@ -85,7 +85,7 @@ async function composeEmail(job: ScanJob, attachmentNames: string[], workspace: 
       attachments: attachmentNames,
     };
     const sender = workspace ? { workspace: workspace.name, businessType: workspace.businessType, country: workspace.country } : null;
-    const response = await getGemini().models.generateContent({
+    const response = await (await getGemini(job.workspaceId)).models.generateContent({
       model: GEMINI_MODEL,
       contents:
         "Write a short, friendly, professional email that delivers the result of a scanned document to its recipient. " +

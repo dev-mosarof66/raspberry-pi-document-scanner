@@ -13,7 +13,8 @@ async function ModelsContent() {
   await connection(); // read the configuration per request, not at build time
   const user = await currentUser();
   if (!user) redirect("/login");
-  return <ModelStats initialEngine={await getOcrEngine(user.workspaceId)} engines={engineInfo()} geminiModel={GEMINI_MODEL} geminiReady={Boolean(process.env.GEMINI_API_KEY)} />;
+  const engines = await engineInfo(user.workspaceId);
+  return <ModelStats initialEngine={await getOcrEngine(user.workspaceId)} engines={engines} geminiModel={GEMINI_MODEL} geminiReady={engines.find(e => e.id === "gemini")!.available} />;
 }
 
 export default function ModelsPage() {

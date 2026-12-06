@@ -139,6 +139,11 @@ async function migrateToWorkspaces(sql: NeonQueryFunction<false, false>) {
       updated_at    timestamptz not null default now()
     )`;
   await sql`create index if not exists extraction_schemas_workspace_idx on extraction_schemas (workspace_id)`;
+  // The workspace's own API keys, encrypted (lib/secret-box.ts). The hint is the last 4 characters.
+  await sql`
+    alter table workspaces
+      add column if not exists gemini_key text, add column if not exists gemini_key_hint text, add column if not exists gemini_key_at timestamptz,
+      add column if not exists llama_key text, add column if not exists llama_key_hint text, add column if not exists llama_key_at timestamptz`;
 
   // Move anything without a workspace into the default one, carrying over the old shared workspace's details.
   const [orphans] = (await sql`

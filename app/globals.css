@@ -5300,3 +5300,79 @@ a.workspace-switch {
 .team-invite .lc-job strong {
     font-weight: 500
 }
+
+/* Settings: workspace API keys */
+.api-key {
+    display: grid;
+    gap: 8px
+}
+
+.api-key-form {
+    display: flex;
+    gap: 8px;
+    align-items: center
+}
+
+.api-key-form input {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    border: 1px solid #eeedf2;
+    border-radius: 6px;
+    font: calc(11px * var(--font-scale) + var(--font-offset)) Arial, sans-serif;
+    color: var(--ink);
+    background: #fff;
+    outline: 0
+}
+
+.api-key-form input:focus {
+    border-color: #cfc8f6
+}
+
+.api-key-form .primary-button,
+.api-key-form .filter-button {
+    flex: none
+}
+
+.api-key-form .primary-button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+    transform: none
+}
+
+.api-key-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    justify-self: start;
+    color: #6251ca;
+    font-size: 10px;
+    text-decoration: none
+}
+
+.api-key-link:hover {
+    text-decoration: underline
+}
+
+.api-key {
+    min-width: 0
+}
+
+.api-key .email-error {
+    align-items: flex-start;
+    overflow-wrap: anywhere
+}
+
+.settings-account > * {
+    min-width: 0
+}
+
+.api-key-form {
+    flex-wrap: wrap
+}
+
+.api-key-form input {
+    flex: 1 1 160px
+}

@@ -18,12 +18,6 @@ type GetJobResponse = {
   markdown?: { pages?: { markdown?: string; success?: boolean }[] } | null;
 };
 
-function apiKey() {
-  const key = process.env.LLAMA_CLOUD_API_KEY;
-  if (!key) throw new Error("LLAMA_CLOUD_API_KEY is not set. Add it to .env.local (see .env.example).");
-  return key;
-}
-
 async function errorMessage(res: Response) {
   const body = await res.text().catch(() => "");
   try {
@@ -37,8 +31,8 @@ async function errorMessage(res: Response) {
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /** Upload a page to LlamaParse, wait for the parse job, and return its Markdown. */
-export async function extractWithLlamaParse(bytes: Uint8Array, mimeType: string, fileName: string): Promise<string> {
-  const headers = { Authorization: `Bearer ${apiKey()}` };
+export async function extractWithLlamaParse(bytes: Uint8Array, mimeType: string, fileName: string, apiKey: string): Promise<string> {
+  const headers = { Authorization: `Bearer ${apiKey}` };
 
   const form = new FormData();
   form.append("file", new Blob([bytes.slice()], { type: mimeType }), fileName);

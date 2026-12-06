@@ -103,10 +103,10 @@ export async function runScanJob(jobId: string, bytes: Uint8Array) {
   try {
     // Read the engine per run, so a retry uses whatever is selected now.
     const engine = await getOcrEngine(job.workspaceId);
-    const ocrEngine = engineLabel(engine);
+    const ocrEngine = await engineLabel(job.workspaceId, engine);
     updateJob(jobId, { ocrEngine });
     setStage(jobId, "ocr", "running", ocrEngine);
-    const text = await extractText(engine, bytes, job.mimeType, job.fileName);
+    const text = await extractText(engine, bytes, job.mimeType, job.fileName, job.workspaceId);
     if (!text.trim()) throw new Error("No text was found in the image");
     updateJob(jobId, { text });
     setStage(jobId, "ocr", "done", `${text.trim().split(/\s+/).length} words · ${ocrEngine}`);
@@ -116,7 +116,7 @@ export async function runScanJob(jobId: string, bytes: Uint8Array) {
     const schema = (job.schema && (await getSchema(job.workspaceId, job.schema.id))) || (await getActiveSchema(job.workspaceId));
     updateJob(jobId, { schema: { id: schema.id, name: schema.name } });
     setStage(jobId, "generate", "running", `${schema.name} schema · ${job.model}`);
-    const raw = await generateDocument(text, schema);
+    const raw = await generateDocument(text, schema, job.workspaceId);
     setStage(jobId, "generate", "done", `${schema.name} schema`);
 
     current = "validate";

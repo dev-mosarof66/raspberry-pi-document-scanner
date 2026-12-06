@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { ApiKeys } from "./api-keys";
 import { EmailDelivery } from "./email-delivery";
 import { TeamSettings } from "./team-settings";
 import { WorkspaceSettings } from "./workspace-settings";
@@ -20,7 +21,7 @@ async function Integrations() {
       title: "Google Gemini",
       hint: "Text extraction and document generation",
       checks: [
-        { name: "GEMINI_API_KEY", ok: Boolean(env.GEMINI_API_KEY), detail: env.GEMINI_API_KEY ? "Set" : "Missing: scans will fail at text extraction" },
+        { name: "GEMINI_API_KEY (server)", ok: Boolean(env.GEMINI_API_KEY), detail: env.GEMINI_API_KEY ? "Set · used by workspaces without their own key" : "Not set · each workspace must add its own key" },
         { name: "GEMINI_MODEL", ok: true, detail: env.GEMINI_MODEL ?? "gemini-3.8-flash (default)" },
       ],
     },
@@ -28,7 +29,7 @@ async function Integrations() {
       title: "LlamaParse",
       hint: "Optional text extraction engine",
       checks: [
-        { name: "LLAMA_CLOUD_API_KEY", ok: Boolean(env.LLAMA_CLOUD_API_KEY), detail: env.LLAMA_CLOUD_API_KEY ? "Set" : "Not set: LlamaParse can't be selected" },
+        { name: "LLAMA_CLOUD_API_KEY (server)", ok: Boolean(env.LLAMA_CLOUD_API_KEY), detail: env.LLAMA_CLOUD_API_KEY ? "Set · used by workspaces without their own key" : "Not set · workspaces can add their own key" },
         { name: "LLAMAPARSE_TIER", ok: true, detail: env.LLAMAPARSE_TIER ?? "cost_effective (default)" },
         { name: "OCR_ENGINE", ok: true, detail: env.OCR_ENGINE ?? "gemini (default)" },
       ],
@@ -48,6 +49,7 @@ async function Integrations() {
       checks: [
         { name: "Scans and documents", ok: Boolean(env.DATABASE_URL), detail: env.DATABASE_URL ? "Postgres (Neon) · table scan_jobs · kept across restarts" : "In memory only · cleared on restart · set DATABASE_URL to keep them" },
         { name: "Extraction schemas", ok: Boolean(env.DATABASE_URL), detail: env.DATABASE_URL ? "Postgres · per workspace · table extraction_schemas" : "Needs DATABASE_URL" },
+        { name: "ENCRYPTION_KEY", ok: (env.ENCRYPTION_KEY?.length ?? 0) >= 16, detail: (env.ENCRYPTION_KEY?.length ?? 0) >= 16 ? "Set · workspace API keys are stored encrypted" : "Not set · workspaces can't save their own API keys" },
         { name: "DATABASE_URL", ok: Boolean(env.DATABASE_URL), detail: env.DATABASE_URL ? "Postgres connection set · workspaces, accounts, scans, schemas and device keys" : "Not set" },
       ],
     },
@@ -81,6 +83,7 @@ export default function SettingsPage() {
         <WorkspaceSettings />
         <EmailDelivery />
         <TeamSettings />
+        <ApiKeys />
       </div>
       <Suspense fallback={<section className="panel screen-panel"><p className="lc-muted">Checking integrations…</p></section>}>
         <Integrations />

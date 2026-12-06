@@ -1,21 +1,33 @@
 import "server-only";
 import { GoogleGenAI } from "@google/genai";
-import { AUTO_SCHEMA, AUTO_SCHEMA_ID, type ExtractionSchema, toJsonSchema } from "./schemas";
+import { resolveKey } from "./api-keys";
+import { AUTO_SCHEMA_ID, type ExtractionSchema, toJsonSchema } from "./schemas";
 
 export const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
 
-let client: GoogleGenAI | undefined;
+const clients = new Map<string, GoogleGenAI>();
 
-/** Lazily-created Gemini client. Server-only: the API key never reaches the browser. */
-export function getGemini(): GoogleGenAI {
-  if (!client) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new Error("GEMINI_API_KEY is not set. Add it to .env.local (see .env.example).");
-    }
-    client = new GoogleGenAI({ apiKey });
+/** Gemini client for a key. Server-only: keys never reach the browser. */
+function clientFor(apiKey: string): GoogleGenAI {
+  let c = clients.get(apiKey);
+  if (!c) {
+    if (clients.size > 50) clients.clear();
+    c = new GoogleGenAI({ apiKey });
+    clients.set(apiKey, c);
   }
-  return client;
+  return c;
+}
+
+/** Gemini client for a workspace: its own key, else GEMINI_API_KEY from .env.local. */
+export async function getGemini(workspaceId: string): Promise<GoogleGenAI> {
+  const apiKey = await resolveKey(workspaceId, "gemini");
+  if (!apiKey) throw new Error("No Gemini API key. Add one in Settings → API keys, or set GEMINI_API_KEY in .env.local.");
+  return clientFor(apiKey);
+}
+
+/** Checks a key with one cheap request. Throws with Google's message when it's rejected. */
+export async function checkGeminiKey(apiKey: string): Promise<void> {
+  await new GoogleGenAI({ apiKey }).models.get({ model: GEMINI_MODEL });
 }
 
 const SCAN_PROMPT =
@@ -27,9 +39,10 @@ const SCAN_PROMPT =
 export async function extractDocumentText(
   image: Uint8Array,
   mimeType: string,
+  workspaceId: string,
   prompt: string = SCAN_PROMPT,
 ): Promise<string> {
-  const response = await getGemini().models.generateContent({
+  const response = await (await getGemini(workspaceId)).models.generateContent({
     model: GEMINI_MODEL,
     contents: [
       { inlineData: { mimeType, data: Buffer.from(image).toString("base64") } },
@@ -71,7 +84,7 @@ export const DOCUMENT_SCHEMA = {
  * exactly that schema's fields. Returns the raw parsed JSON: validate it
  * before trusting it.
  */
-export async function generateDocument(text: string, schema: ExtractionSchema = AUTO_SCHEMA): Promise<unknown> {
+export async function generateDocument(text: string, schema: ExtractionSchema, workspaceId: string): Promise<unknown> {
   const custom = schema.id !== AUTO_SCHEMA_ID;
   const instructions = custom
     ? `Below is the text of a scanned ${schema.name}${schema.description ? ` (${schema.description})` : ""}. ` +
@@ -80,7 +93,7 @@ export async function generateDocument(text: string, schema: ExtractionSchema = 
       "without currency symbols or thousands separators."
     : "Below is the text of a scanned document. Identify what kind of document it is and " +
       "extract its key fields. Use only information present in the text.";
-  const response = await getGemini().models.generateContent({
+  const response = await (await getGemini(workspaceId)).models.generateContent({
     model: GEMINI_MODEL,
     contents: `${instructions}\n\n---\n${text}`,
     config: { responseMimeType: "application/json", responseJsonSchema: custom ? toJsonSchema(schema) : DOCUMENT_SCHEMA },

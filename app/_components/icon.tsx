@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type IconName = "grid" | "scan" | "files" | "cpu" | "sliders" | "settings" | "search" | "bell" | "chevron" | "arrow" | "plus" | "more" | "camera" | "check" | "clock" | "wifi" | "external" | "download" | "close" | "spark" | "upload" | "retry" | "alert" | "copy" | "image" | "trash" | "logout" | "mail";
+export type IconName = "grid" | "scan" | "files" | "cpu" | "sliders" | "settings" | "search" | "bell" | "chevron" | "arrow" | "plus" | "more" | "camera" | "check" | "clock" | "wifi" | "external" | "download" | "close" | "spark" | "upload" | "retry" | "alert" | "copy" | "image" | "trash" | "logout" | "mail" | "key";
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
@@ -22,6 +22,7 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     image: <><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-5-5L5 21" /></>,
     logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></>,
     mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+    key: <><circle cx="7.5" cy="15.5" r="4.5" /><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2" /></>,
     trash: <><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" /></>,
   };
   return <svg {...common}>{paths[name]}</svg>;

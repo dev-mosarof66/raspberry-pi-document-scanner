@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { ScanJob, StageKey } from "@/lib/scan-jobs";
 import { useJobs, useNotify } from "../_components/app-shell";
 import { Icon } from "../_components/icon";
@@ -80,7 +81,7 @@ export function ModelStats({ initialEngine, engines, geminiModel, geminiReady }:
                   <span>{ENGINE_COPY[e.id].best}</span>
                   {e.available
                     ? <span className="engine-status"><i className="status-dot" /> {saving === e.id ? "Switching…" : selected ? "Active" : "Ready"}</span>
-                    : <span className="engine-status off"><i className="status-dot off" /> Add {e.missing} to .env.local</span>}
+                    : <span className="engine-status off"><i className="status-dot off" /> Add {e.missing} in <Link href="/settings#api-keys">Settings</Link></span>}
                 </div>
               </button>
             );
