@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { ensureJobsLoaded, getJob } from "@/lib/job-store";
+import { ensureJobsLoaded, flushJobWrites, getJob } from "@/lib/job-store";
 import { retryScanJob } from "@/lib/pipeline";
 import { requireUser } from "@/lib/auth";
 
@@ -15,7 +15,10 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/jobs/[id]/
 
   try {
     const run = await retryScanJob(id);
-    after(run);
+    after(async () => {
+      await run();
+      await flushJobWrites(); // the instance may be frozen once this returns
+    });
     return Response.json({ job: getJob(id, user.workspaceId) }, { status: 202 });
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : "Retry failed." }, { status: 409 });

@@ -176,6 +176,26 @@ export async function loadJobs(): Promise<ScanJob[]> {
   return rows.map(r => r.data);
 }
 
+/** Jobs changed after `sinceMs` (by any server instance), oldest change first. */
+export async function loadJobsChangedSince(sinceMs: number): Promise<ScanJob[]> {
+  const sql = db();
+  if (!sql) return [];
+  await ensureSchema();
+  const rows = (await sql`
+    select data from scan_jobs where updated_at > to_timestamp(${sinceMs} / 1000.0)
+    order by updated_at asc limit 500`) as { data: ScanJob }[];
+  return rows.map(r => r.data);
+}
+
+/** Ids of a workspace's saved jobs, to notice jobs another instance deleted. */
+export async function jobIdsInWorkspace(workspaceId: string): Promise<Set<string>> {
+  const sql = db();
+  if (!sql) return new Set();
+  await ensureSchema();
+  const rows = (await sql`select id from scan_jobs where workspace_id = ${workspaceId}`) as { id: string }[];
+  return new Set(rows.map(r => r.id));
+}
+
 /** Inserts or updates a job. An older snapshot never overwrites a newer one. */
 export async function saveJob(job: ScanJob): Promise<void> {
   const sql = db();

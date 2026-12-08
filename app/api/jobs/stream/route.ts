@@ -1,6 +1,13 @@
 import { connection } from "next/server";
-import { ensureJobsLoaded, jobWorkspace, listJobs, subscribeJobs, subscribeRemovals } from "@/lib/job-store";
+import { ensureJobsLoaded, jobWorkspace, listJobs, reconcileDeletions, subscribeJobs, subscribeRemovals, syncJobs } from "@/lib/job-store";
 import { requireUser } from "@/lib/auth";
+
+// Vercel ends a streaming response at maxDuration; EventSource then reconnects on its own (retry: 3000).
+export const maxDuration = 300;
+
+/** How often the stream looks for changes made by other server instances. */
+const SYNC_MS = 2_000;
+const RECONCILE_EVERY = 8; // × SYNC_MS: look for deletions every ~16 s
 
 /**
  * Server-Sent Events. Sends `snapshot` ({ jobs }) on connect, then a `job`
@@ -30,12 +37,20 @@ export async function GET(request: Request) {
       const unsubscribeJobs = subscribeJobs(job => { if (job.workspaceId === user.workspaceId) send("job", job); });
       const unsubscribeRemovals = subscribeRemovals(id => { if (jobWorkspace(id) === user.workspaceId) send("removed", { id }); });
       const keepAlive = setInterval(() => write(": ping\n\n"), 15_000);
+      // Scans uploaded or processed in another server instance reach this one through the database.
+      let ticks = 0;
+      const poll = setInterval(() => {
+        ticks += 1;
+        void syncJobs();
+        if (ticks % RECONCILE_EVERY === 0) void reconcileDeletions(user.workspaceId);
+      }, SYNC_MS);
 
       cleanup = () => {
         cleanup = () => {};
         unsubscribeJobs();
         unsubscribeRemovals();
         clearInterval(keepAlive);
+        clearInterval(poll);
         try {
           controller.close();
         } catch {}

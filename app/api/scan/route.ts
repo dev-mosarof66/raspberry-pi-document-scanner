@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { GEMINI_MODEL } from "@/lib/gemini";
-import { createJob, ensureJobsLoaded, setStage } from "@/lib/job-store";
+import { createJob, ensureJobsLoaded, flushJobWrites, setStage } from "@/lib/job-store";
 import { runScanJob } from "@/lib/pipeline";
 import { getActiveSchema, listSchemas } from "@/lib/schema-store";
 import { currentUser } from "@/lib/auth";
@@ -71,7 +71,12 @@ export async function POST(request: Request) {
   });
   setStage(job.id, "received", "done", `${Math.round(file.size / 1024)} KB from ${deviceId}`);
 
-  after(() => runScanJob(job.id, bytes));
+  // Also wait for the database writes: the instance can be frozen as soon as this returns,
+  // and other instances (the dashboard's live stream) only see what reached the database.
+  after(async () => {
+    await runScanJob(job.id, bytes);
+    await flushJobWrites();
+  });
 
   return Response.json({ jobId: job.id, job }, { status: 202, headers: { Location: `/api/jobs/${job.id}` } });
 }
