@@ -27,7 +27,14 @@ export type KeyStatus = {
   updatedAt: string | null;
 };
 
-type Row = { gemini_key: string | null; gemini_key_hint: string | null; gemini_key_at: string | null; llama_key: string | null; llama_key_hint: string | null; llama_key_at: string | null };
+type Row = {
+  gemini_key: string | null;
+  gemini_key_hint: string | null;
+  gemini_key_at: string | null;
+  llama_key: string | null;
+  llama_key_hint: string | null;
+  llama_key_at: string | null;
+};
 
 const serverKey = (p: KeyProvider) => process.env[KEY_PROVIDERS[p].env] || null;
 
@@ -42,17 +49,28 @@ async function row(workspaceId: string): Promise<Row | null> {
 }
 
 const cols = (p: KeyProvider, r: Row) =>
-  p === "gemini" ? { sealed: r.gemini_key, hint: r.gemini_key_hint, at: r.gemini_key_at } : { sealed: r.llama_key, hint: r.llama_key_hint, at: r.llama_key_at };
+  p === "gemini"
+    ? { sealed: r.gemini_key, hint: r.gemini_key_hint, at: r.gemini_key_at }
+    : { sealed: r.llama_key, hint: r.llama_key_hint, at: r.llama_key_at };
 
 /** The key to use for this workspace: its own, else the server's, else null. */
-export async function resolveKey(workspaceId: string, provider: KeyProvider): Promise<string | null> {
-  const r = await row(workspaceId).catch(err => { console.error("[api-keys] lookup failed:", err); return null; });
+export async function resolveKey(
+  workspaceId: string,
+  provider: KeyProvider,
+): Promise<string | null> {
+  const r = await row(workspaceId).catch((err) => {
+    console.error("[api-keys] lookup failed:", err);
+    return null;
+  });
   const sealed = r ? cols(provider, r).sealed : null;
   if (sealed) {
     try {
       return open(sealed);
     } catch (err) {
-      console.error(`[api-keys] can't decrypt the ${provider} key of workspace ${workspaceId} (ENCRYPTION_KEY changed?):`, err);
+      console.error(
+        `[api-keys] can't decrypt the ${provider} key of workspace ${workspaceId} (ENCRYPTION_KEY changed?):`,
+        err,
+      );
     }
   }
   return serverKey(provider);
@@ -60,7 +78,7 @@ export async function resolveKey(workspaceId: string, provider: KeyProvider): Pr
 
 export async function keyStatuses(workspaceId: string): Promise<KeyStatus[]> {
   const r = await row(workspaceId);
-  return (Object.keys(KEY_PROVIDERS) as KeyProvider[]).map(p => {
+  return (Object.keys(KEY_PROVIDERS) as KeyProvider[]).map((p) => {
     const c = r ? cols(p, r) : { sealed: null, hint: null, at: null };
     return {
       provider: p,
@@ -73,16 +91,26 @@ export async function keyStatuses(workspaceId: string): Promise<KeyStatus[]> {
 }
 
 /** Saves (or with null, removes) a workspace's own key. */
-export async function setWorkspaceKey(workspaceId: string, provider: KeyProvider, rawKey: string | null): Promise<void> {
+export async function setWorkspaceKey(
+  workspaceId: string,
+  provider: KeyProvider,
+  rawKey: string | null,
+): Promise<void> {
   const sql = db();
-  if (!sql) throw new AuthError("Saving keys needs a database. Set DATABASE_URL.", 503);
+  if (!sql)
+    throw new AuthError("Saving keys needs a database. Set DATABASE_URL.", 503);
   await ensureSchema();
   let sealed: string | null = null;
   let hint: string | null = null;
   if (rawKey !== null) {
     const key = rawKey.trim();
-    if (key.length < 10 || key.length > 500 || /\s/.test(key)) throw new AuthError("That doesn't look like an API key.", 400);
-    if (!canEncrypt()) throw new AuthError("The server can't store keys yet: ENCRYPTION_KEY is missing from .env.local.", 503);
+    if (key.length < 10 || key.length > 500 || /\s/.test(key))
+      throw new AuthError("That doesn't look like an API key.", 400);
+    if (!canEncrypt())
+      throw new AuthError(
+        "The server can't store keys yet: ENCRYPTION_KEY is missing from .env.local.",
+        503,
+      );
     sealed = seal(key);
     hint = key.slice(-4);
   }
