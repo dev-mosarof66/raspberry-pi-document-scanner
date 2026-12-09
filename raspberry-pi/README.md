@@ -15,6 +15,32 @@ The Pi only makes outgoing requests. It needs no open ports, port forwarding or
 static IP. If the internet or the dashboard is down, captures stay in the queue
 folder and upload automatically once the dashboard is reachable again.
 
+## Quick start with `folio.sh`
+
+`folio.sh` sets up and starts the agent in one go. Once you have the dashboard
+address (step 1) and a device key (step 2), run this on the Pi:
+
+```bash
+mkdir -p ~/folio && cd ~/folio
+curl -fLO https://raw.githubusercontent.com/dev-mosarof66/raspberry-pi-document-scanner/main/raspberry-pi/folio.sh
+chmod +x folio.sh
+./folio.sh
+```
+
+The script:
+
+1. Asks for the dashboard address and the device key.
+2. Downloads `scanner_agent.py` into the current folder if it isn't there already.
+3. Installs `python3-picamera2` and `python3-gpiozero` if the camera libraries
+   are missing. It runs `sudo apt` for this, so it may ask for your password.
+4. Asks for a device ID, such as `Scanner Pi 01`.
+5. Starts the agent with the Enter-key trigger, autofocus off, and a capture size
+   that fits the Vercel upload limit (`--width 2048 --height 1536 --quality 85`).
+
+Press Enter to scan, and Ctrl+C to stop. The answers aren't saved, so the
+script asks again each time. To start the agent on boot without prompts, use
+the systemd service (step 5). The rest of this guide covers the manual setup.
+
 ## What you need
 
 - A Raspberry Pi with Raspberry Pi OS (Bookworm or newer) and a Pi camera module

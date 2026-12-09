@@ -20,6 +20,23 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Raspberry Pi scanner
+
+The Pi side lives in [`raspberry-pi/`](raspberry-pi/README.md). For the fastest
+setup, create a device key on the dashboard's **Devices** screen, then run this
+on the Pi:
+
+```bash
+curl -fLO https://raw.githubusercontent.com/dev-mosarof66/raspberry-pi-document-scanner/main/raspberry-pi/folio.sh
+chmod +x folio.sh
+./folio.sh
+```
+
+`folio.sh` asks for the dashboard address, the device key and a device name. It
+then downloads the scanner agent, installs the camera libraries if they're
+missing, and starts scanning. See [`raspberry-pi/README.md`](raspberry-pi/README.md)
+for the manual setup, all options, and running the agent on boot.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
